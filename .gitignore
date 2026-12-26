@@ -1,1 +1,14 @@
+# Personal library and its backups
+data/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Local environment and editor
+.env
 .idea/
+.vscode/

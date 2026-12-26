@@ -51,8 +51,9 @@ The project was designed so that each part has a clear responsibility instead of
 
 ```text
 book_tracker/
-├── data/
-│   └── books.json
+├── data/                    # created on the first save, not in Git
+│   ├── books.json
+│   └── books.json.bak
 │
 ├── models/
 │   └── Book.py
@@ -62,11 +63,15 @@ book_tracker/
 │   └── open_library_api.py
 │
 ├── tests/
-│
-├── utils/
-│   └── helpers.py
+│   ├── conftest.py
+│   ├── test_book.py
+│   ├── test_book_manager.py
+│   ├── test_cli.py
+│   ├── test_open_library_api.py
+│   └── test_storage.py
 │
 ├── main.py
+├── pytest.ini
 ├── requirements.txt
 └── README.md
 ```
@@ -75,7 +80,7 @@ book_tracker/
 
 **Book**
 
-Represents a single book and stores its information such as title, authors, publication year, subjects, status, rating, and notes.
+Represents a single book and stores its information such as title, authors, publication year, subjects, status, rating, and notes. It also holds the rules for a valid value of each field.
 
 **BookManager**
 
@@ -83,7 +88,7 @@ Handles the main book-management logic including adding, deleting, updating, sea
 
 **OpenLibraryAPI**
 
-Connects to Open Library and searches for books by title. The returned API data is simplified before being used by the application.
+Connects to Open Library and searches for books by title. The returned API data is simplified before being used by the application. A failed search raises `OpenLibraryError` with a readable message, so it is never confused with "no books found".
 
 **main.py**
 
@@ -118,13 +123,26 @@ A typical workflow could look like this:
 2. Search Open Library for a book.
 3. View the returned search results.
 4. Choose one of the results.
-5. Convert the selected result into a Book object.
-6. Add it to the local collection.
-7. Update its reading status or rating later.
-8. Filter or sort the collection.
-9. View statistics about the saved books.
+5. The application turns it into a Book object and saves it.
+6. Update its reading status or rating later.
+7. Filter or sort the collection.
+8. View statistics about the saved books.
 
 This flow connects the external API, Python objects, application logic, and JSON storage together.
+
+---
+
+## ✅ Valid Values
+
+| Field | Accepted |
+|---|---|
+| ID, title | Any text, not blank |
+| Authors, subjects | Text separated by commas, or blank |
+| Publication year | A whole number from 1 to five years from now, or blank |
+| Status | `Want to Read`, `Reading`, or `Completed`, in any letter case |
+| Rating | A number from 0 to 5, or blank for unrated |
+
+An invalid value shows a message and changes nothing. The minimum rating in the filter is inclusive. Books without a year or rating come last when sorting by it.
 
 ---
 
@@ -140,6 +158,15 @@ This means the collection is preserved even after the program is closed.
 
 When the program starts, the saved books are loaded again into the application.
 
+The library is protected against data loss:
+
+- Each save writes a temporary file first and then replaces the old one. If saving fails, the old file stays and the change is cancelled.
+- The version before the last change is kept in `books.json.bak`.
+- A damaged file is renamed to `books.json.damaged-<date>`, never deleted. The library is then restored from the backup if there is one.
+- One unreadable book does not block the others. It is skipped with a warning, and its data stays in the file.
+
+To start over with an empty library, remove both `books.json` and `books.json.bak`.
+
 ---
 
 ## 📊 Statistics
@@ -148,10 +175,10 @@ The application can generate useful information about the saved collection, incl
 
 - Total number of books
 - Number of books in each reading status
-- Average rating
+- Average rating of the rated books
 - Subject frequency
-- Most common subjects
-- Top-rated books
+- Five most common subjects
+- Five top-rated books
 
 ---
 
@@ -165,7 +192,7 @@ The application extracts only the fields it needs, such as:
 - Title
 - Authors
 - Publication year
-- Subjects
+- Subjects (up to 10 for each book)
 
 This keeps the rest of the application independent from the large raw API response.
 
@@ -181,7 +208,20 @@ To run the tests:
 pytest
 ```
 
-The tests cover important application behavior such as book creation, book management operations, and API search behavior.
+The tests need no internet connection. Open Library is replaced with a mock, and any test that tries to go online fails.
+
+They cover:
+
+- Creating, checking, adding, updating, deleting, searching, filtering, and sorting books
+- Statistics, including an empty library
+- Missing, damaged, and unreadable files, and saves that fail
+- API timeouts, connection errors, HTTP errors, and unexpected answers
+- All ten menu options, and the real program started from another folder
+
+### Not tested yet
+
+- **Live Open Library search.** The API was tested with mocks and a local stand-in server, not against the real service.
+- **Windows.** All tests ran on Linux, with Python 3.10 to 3.13.
 
 ---
 
@@ -201,7 +241,7 @@ pip install -r requirements.txt
 
 ## ▶️ How to Run
 
-Clone the repository or download the project, then open a terminal inside the project folder.
+Clone the repository or download the project, open a terminal inside the project folder, and install the requirements.
 
 Run:
 
@@ -240,7 +280,6 @@ Possible future improvements include:
 - Add favorite books
 - Add user accounts
 - Add export options
-- Improve automated testing
 - Package the project as an installable Python application
 
 ---
@@ -248,7 +287,6 @@ Possible future improvements include:
 ## 🛠️ Technologies Used
 
 - Python
-- Object-Oriented Programming
 - JSON
 - Open Library API
 - Requests
